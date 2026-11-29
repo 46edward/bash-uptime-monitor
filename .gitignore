@@ -1,3 +1,4 @@
 data/*.log
 data/*.tsv
 .DS_Store
+config/telegram.env

@@ -10,9 +10,17 @@ HISTORY_FILE="$DATA_DIR/history.log"
 ALERT_FILE="$DATA_DIR/alerts.log"
 ALERT_CMD="${ALERT_CMD:-}"
 
+
+
 mkdir -p "$DATA_DIR"
 touch "$STATE_FILE" "$HISTORY_FILE" "$ALERT_FILE"
 
+if [[ -f "$SCRIPT_DIR/config/telegram.env" ]]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "$SCRIPT_DIR/config/telegram.env"
+    set +a
+fi
 
 show_help(){
 
@@ -102,11 +110,27 @@ upsert_state(){
 
 }
 
+send_telegram(){
+    local msg="$1"
+    local token="${TG_BOT_TOKEN:-}"
+    local chat_id="${TG_CHAT_ID:-}"
+
+    if [[ -z "$token" || -z "$chat_id" ]]; then
+        return 0
+    fi
+
+    curl -sS -X POST "https://api.telegram.org/bot${token}/sendMessage" \
+        --data-urlencode "chat_id=${chat_id}" \
+        --data-urlencode "text=${msg}" >/dev/null 2>&1 || true
+}
+
 send_alert(){
     local msg="$1"
     local ts
     ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
     printf "%s | %s\n" "$ts" "$msg" >> "$ALERT_FILE"
+
+    send_telegram "[$ts] $msg"
 
     if [[ -n "$ALERT_CMD" ]]; then
         "$ALERT_CMD" "$msg" >/dev/null 2>&1 || true
